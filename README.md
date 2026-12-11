@@ -33,7 +33,7 @@
 JDK 17, Maven 3.9 и PostgreSQL
 
 ```sql
-CREATE ROLE atelier LOGIN PASSWORD 'ваш-пароль-базы';
+CREATE ROLE atelier LOGIN PASSWORD 1;
 CREATE DATABASE atelier_db OWNER atelier;
 ```
 
@@ -42,8 +42,8 @@ PowerShell:
 ```powershell
 $env:DB_URL='jdbc:postgresql://localhost:5432/atelier_db'
 $env:DB_USER='atelier'
-$env:DB_PASSWORD='ваш-пароль-базы'
-$env:BOOTSTRAP_PASSWORD='ваш-начальный-пароль-сотрудников'
+$env:DB_PASSWORD=1
+$env:BOOTSTRAP_PASSWORD=atelier_passcode
 mvn clean verify
 java -jar target/atelier-0.0.1-SNAPSHOT.jar
 ```
