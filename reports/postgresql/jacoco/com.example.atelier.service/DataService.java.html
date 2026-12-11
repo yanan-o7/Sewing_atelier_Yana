@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DataService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">atelier</a> &gt; <a href="index.source.html" class="el_package">com.example.atelier.service</a> &gt; <span class="el_source">DataService.java</span></div><h1>DataService.java</h1><pre class="source lang-java linenums">package com.example.atelier.service;
+
+import com.example.atelier.dto.Requests.*;
+import com.example.atelier.entity.*;
+import com.example.atelier.repository.*;
+import java.util.*;
+import org.slf4j.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@Transactional
+public class DataService {
+  private final PatternRepository patterns;
+  private final FabricRepository fabrics;
+  private final UserRepository users;
+  private final OrderRepository orders;
+  private final PasswordEncoder encoder;
+<span class="fc" id="L22">  private static final Logger log = LoggerFactory.getLogger(DataService.class);</span>
+
+  public DataService(
+      PatternRepository p,
+      FabricRepository f,
+      UserRepository u,
+      OrderRepository o,
+<span class="fc" id="L29">      PasswordEncoder e) {</span>
+<span class="fc" id="L30">    patterns = p;</span>
+<span class="fc" id="L31">    fabrics = f;</span>
+<span class="fc" id="L32">    users = u;</span>
+<span class="fc" id="L33">    orders = o;</span>
+<span class="fc" id="L34">    encoder = e;</span>
+<span class="fc" id="L35">  }</span>
+
+  public List&lt;Pattern&gt; getPatterns() {
+<span class="fc" id="L38">    return patterns.findAll(org.springframework.data.domain.Sort.by(&quot;id&quot;));</span>
+  }
+
+  public List&lt;Fabric&gt; getFabrics() {
+<span class="fc" id="L42">    return fabrics.findAll(org.springframework.data.domain.Sort.by(&quot;id&quot;));</span>
+  }
+
+  public User user(String email) {
+<span class="fc" id="L46">    return users</span>
+<span class="fc" id="L47">        .findByEmailIgnoreCase(email)</span>
+<span class="fc" id="L48">        .filter(User::getActive)</span>
+<span class="fc" id="L49">        .orElseThrow(</span>
+<span class="fc" id="L50">            () -&gt; new ResponseStatusException(HttpStatus.UNAUTHORIZED, &quot;Войдите в аккаунт&quot;));</span>
+  }
+
+  public User register(Credentials c) {
+<span class="fc" id="L54">    return create(c.email(), c.password(), Role.CLIENT);</span>
+  }
+
+  private User create(String email, String password, Role role) {
+<span class="fc" id="L58">    String normalized = email.trim().toLowerCase(Locale.ROOT);</span>
+<span class="fc bfc" id="L59" title="All 2 branches covered.">    if (users.findByEmailIgnoreCase(normalized).isPresent())</span>
+<span class="fc" id="L60">      throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Почта уже существует&quot;);</span>
+<span class="pc bpc" id="L61" title="2 of 6 branches missed.">    if (password == null || password.length() &lt; 10 || password.length() &gt; 72)</span>
+<span class="fc" id="L62">      throw new IllegalArgumentException(&quot;Пароль: от 10 до 72 символов&quot;);</span>
+<span class="fc" id="L63">    User u = new User();</span>
+<span class="fc" id="L64">    u.setEmail(normalized);</span>
+<span class="fc" id="L65">    u.setPasswordHash(encoder.encode(password));</span>
+<span class="fc" id="L66">    u.setRole(role);</span>
+<span class="fc" id="L67">    u.setActive(true);</span>
+<span class="fc" id="L68">    users.save(u);</span>
+<span class="fc" id="L69">    log.info(&quot;User created id={} role={}&quot;, u.getId(), role);</span>
+<span class="fc" id="L70">    return u;</span>
+  }
+
+  public List&lt;User&gt; users(String search) {
+<span class="fc" id="L74">    return users.findByActiveTrueOrderByEmailAsc().stream()</span>
+<span class="fc" id="L75">        .filter(u -&gt; u.getEmail().contains(search.trim().toLowerCase(Locale.ROOT)))</span>
+<span class="fc" id="L76">        .toList();</span>
+  }
+
+  private void staffRole(Role r) {
+<span class="fc bfc" id="L80" title="All 4 branches covered.">    if (r != Role.MASTER &amp;&amp; r != Role.MANAGER)</span>
+<span class="fc" id="L81">      throw new IllegalArgumentException(&quot;Допустимы роли мастера и менеджера&quot;);</span>
+<span class="fc" id="L82">  }</span>
+
+  public User addStaff(Staff s) {
+<span class="fc" id="L85">    staffRole(s.role());</span>
+<span class="fc" id="L86">    return create(s.email(), s.password(), s.role());</span>
+  }
+
+  public User editStaff(Long id, Staff s) {
+<span class="fc" id="L90">    staffRole(s.role());</span>
+<span class="fc" id="L91">    User u = editable(id);</span>
+<span class="fc" id="L92">    String email = s.email().trim().toLowerCase(Locale.ROOT);</span>
+<span class="fc" id="L93">    users</span>
+<span class="fc" id="L94">        .findByEmailIgnoreCase(email)</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        .filter(x -&gt; !x.getId().equals(id))</span>
+<span class="fc" id="L96">        .ifPresent(</span>
+            x -&gt; {
+<span class="fc" id="L98">              throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Почта уже существует&quot;);</span>
+            });
+<span class="fc" id="L100">    u.setEmail(email);</span>
+<span class="fc" id="L101">    u.setRole(s.role());</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">    if (s.password() != null) u.setPasswordHash(encoder.encode(s.password()));</span>
+<span class="fc" id="L103">    log.info(&quot;Staff updated id={}&quot;, id);</span>
+<span class="fc" id="L104">    return u;</span>
+  }
+
+  private User editable(Long id) {
+<span class="fc" id="L108">    User u =</span>
+        users
+<span class="fc" id="L110">            .lock(id)</span>
+<span class="fc" id="L111">            .filter(User::getActive)</span>
+<span class="fc" id="L112">            .orElseThrow(</span>
+<span class="fc" id="L113">                () -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Сотрудник не найден&quot;));</span>
+<span class="fc" id="L114">    staffRole(u.getRole());</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">    if (orders.existsByMasterIdAndStatus(id, OrderStatus.IN_WORK))</span>
+<span class="fc" id="L116">      throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;У мастера есть активный заказ&quot;);</span>
+<span class="fc" id="L117">    return u;</span>
+  }
+
+  public void removeStaff(Long id) {
+<span class="fc" id="L121">    User u = editable(id);</span>
+<span class="fc" id="L122">    u.setActive(false);</span>
+<span class="fc" id="L123">    log.info(&quot;Staff deactivated id={}&quot;, id);</span>
+<span class="fc" id="L124">  }</span>
+
+  public void changePassword(String email, PasswordChange change) {
+<span class="fc" id="L127">    User u = user(email);</span>
+<span class="fc bfc" id="L128" title="All 2 branches covered.">    if (!encoder.matches(change.currentPassword(), u.getPasswordHash())) {</span>
+<span class="fc" id="L129">      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, &quot;Неверный текущий пароль&quot;);</span>
+    }
+<span class="fc" id="L131">    u.setPasswordHash(encoder.encode(change.newPassword()));</span>
+<span class="fc" id="L132">    log.info(&quot;Password changed userId={}&quot;, u.getId());</span>
+<span class="fc" id="L133">  }</span>
+
+  public Map&lt;String, Long&gt; statistics() {
+<span class="fc" id="L136">    var all = users(&quot;&quot;);</span>
+<span class="fc" id="L137">    return Map.of(</span>
+        &quot;users&quot;,
+<span class="fc" id="L139">        (long) all.size(),</span>
+        &quot;clients&quot;,
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        all.stream().filter(u -&gt; u.getRole() == Role.CLIENT).count(),</span>
+        &quot;managers&quot;,
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        all.stream().filter(u -&gt; u.getRole() == Role.MANAGER).count(),</span>
+        &quot;masters&quot;,
+<span class="fc bfc" id="L145" title="All 2 branches covered.">        all.stream().filter(u -&gt; u.getRole() == Role.MASTER).count(),</span>
+        &quot;orders&quot;,
+<span class="fc" id="L147">        orders.count());</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

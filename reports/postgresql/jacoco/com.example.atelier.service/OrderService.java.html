@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OrderService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">atelier</a> &gt; <a href="index.source.html" class="el_package">com.example.atelier.service</a> &gt; <span class="el_source">OrderService.java</span></div><h1>OrderService.java</h1><pre class="source lang-java linenums">package com.example.atelier.service;
+
+import com.example.atelier.dto.Requests.Selection;
+import com.example.atelier.entity.*;
+import com.example.atelier.repository.*;
+import java.math.*;
+import java.time.*;
+import java.util.*;
+import org.slf4j.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+@Transactional
+public class OrderService {
+  private final PatternRepository patterns;
+  private final FabricRepository fabrics;
+  private final UserRepository users;
+  private final OrderRepository orders;
+  private final DataService data;
+<span class="fc" id="L23">  private static final Logger log = LoggerFactory.getLogger(OrderService.class);</span>
+
+  public OrderService(
+<span class="fc" id="L26">      PatternRepository p, FabricRepository f, UserRepository u, OrderRepository o, DataService d) {</span>
+<span class="fc" id="L27">    patterns = p;</span>
+<span class="fc" id="L28">    fabrics = f;</span>
+<span class="fc" id="L29">    users = u;</span>
+<span class="fc" id="L30">    orders = o;</span>
+<span class="fc" id="L31">    data = d;</span>
+<span class="fc" id="L32">  }</span>
+
+  private Pattern pattern(Long id) {
+<span class="fc" id="L35">    return patterns</span>
+<span class="fc" id="L36">        .findById(id)</span>
+<span class="fc" id="L37">        .orElseThrow(</span>
+<span class="fc" id="L38">            () -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Выкройка не найдена&quot;));</span>
+  }
+
+  private Fabric fabric(Long id) {
+<span class="fc" id="L42">    return fabrics</span>
+<span class="fc" id="L43">        .findById(id)</span>
+<span class="fc" id="L44">        .orElseThrow(() -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Ткань не найдена&quot;));</span>
+  }
+
+  public BigDecimal calculateCost(Selection s) {
+<span class="fc bfc" id="L48" title="All 2 branches covered.">    if (!Catalog.COLORS.containsKey(s.color())</span>
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        || !Catalog.SIZES.contains(s.size())</span>
+<span class="fc bfc" id="L50" title="All 4 branches covered.">        || (!s.print().isEmpty() &amp;&amp; !Catalog.PRINTS.contains(s.print())))</span>
+<span class="fc" id="L51">      throw new IllegalArgumentException(&quot;Выберите цвет, размер и допустимый принт&quot;);</span>
+<span class="fc" id="L52">    return pattern(s.patternId())</span>
+<span class="fc" id="L53">        .getConsumption()</span>
+<span class="fc" id="L54">        .multiply(fabric(s.fabricId()).getPricePerMeter())</span>
+<span class="fc bfc" id="L55" title="All 2 branches covered.">        .multiply(new BigDecimal(s.print().isEmpty() ? &quot;1&quot; : &quot;1.25&quot;))</span>
+<span class="fc" id="L56">        .setScale(2, RoundingMode.HALF_UP);</span>
+  }
+
+  public Order createOrder(String email, Selection s) {
+<span class="fc" id="L60">    BigDecimal cost = calculateCost(s);</span>
+<span class="fc" id="L61">    User client = data.user(email);</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">    if (client.getRole() != Role.CLIENT)</span>
+<span class="nc" id="L63">      throw new ResponseStatusException(HttpStatus.FORBIDDEN, &quot;Заказы доступны клиентам&quot;);</span>
+<span class="fc" id="L64">    Pattern p = pattern(s.patternId());</span>
+<span class="fc" id="L65">    Order o = new Order();</span>
+<span class="fc" id="L66">    o.setClient(client);</span>
+<span class="fc" id="L67">    o.setPattern(p);</span>
+<span class="fc" id="L68">    o.setFabric(fabric(s.fabricId()));</span>
+<span class="fc" id="L69">    o.setColor(s.color());</span>
+<span class="fc" id="L70">    o.setPrint(s.print());</span>
+<span class="fc" id="L71">    o.setSize(s.size());</span>
+<span class="fc" id="L72">    o.setCost(cost);</span>
+<span class="fc" id="L73">    o.setStatus(OrderStatus.FORMED);</span>
+<span class="fc" id="L74">    o.setCreatedDate(LocalDate.now(ZoneId.of(&quot;Europe/Moscow&quot;)));</span>
+<span class="fc bfc" id="L75" title="All 2 branches covered.">    if (p.getDueDays() != null) o.setDueDate(o.getCreatedDate().plusDays(p.getDueDays()));</span>
+<span class="fc" id="L76">    orders.save(o);</span>
+<span class="fc" id="L77">    log.info(&quot;Order created id={} clientId={}&quot;, o.getId(), client.getId());</span>
+<span class="fc" id="L78">    return o;</span>
+  }
+
+  public List&lt;Order&gt; getClientOrders(String email) {
+<span class="fc" id="L82">    return orders.findByClientIdOrderByIdDesc(data.user(email).getId());</span>
+  }
+
+  public List&lt;Order&gt; getAllOrders(String email, OrderStatus status) {
+<span class="fc" id="L86">    return orders.findAllByOrderByIdDesc().stream()</span>
+<span class="fc" id="L87">        .filter(o -&gt; o.getClient().getEmail().contains(email.trim().toLowerCase(Locale.ROOT)))</span>
+<span class="pc bpc" id="L88" title="1 of 4 branches missed.">        .filter(o -&gt; status == null || o.getStatus() == status)</span>
+<span class="fc" id="L89">        .toList();</span>
+  }
+
+  public List&lt;Map&lt;String, Object&gt;&gt; masters() {
+<span class="fc" id="L93">    return data.users(&quot;&quot;).stream()</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        .filter(u -&gt; u.getRole() == Role.MASTER)</span>
+<span class="fc" id="L95">        .map(</span>
+            u -&gt;
+<span class="fc" id="L97">                Map.&lt;String, Object&gt;of(</span>
+                    &quot;id&quot;,
+<span class="fc" id="L99">                    u.getId(),</span>
+                    &quot;email&quot;,
+<span class="fc" id="L101">                    u.getEmail(),</span>
+                    &quot;busy&quot;,
+<span class="fc" id="L103">                    orders.existsByMasterIdAndStatus(u.getId(), OrderStatus.IN_WORK)))</span>
+<span class="fc" id="L104">        .toList();</span>
+  }
+
+  public Order assignMaster(Long orderId, Long masterId) {
+<span class="fc" id="L108">    User m =</span>
+        users
+<span class="fc" id="L110">            .lock(masterId)</span>
+<span class="fc" id="L111">            .filter(User::getActive)</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">            .filter(u -&gt; u.getRole() == Role.MASTER)</span>
+<span class="fc" id="L113">            .orElseThrow(</span>
+<span class="fc" id="L114">                () -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Мастер не найден&quot;));</span>
+<span class="fc" id="L115">    Order o = locked(orderId);</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">    if (o.getStatus() != OrderStatus.FORMED)</span>
+<span class="fc" id="L117">      throw new ResponseStatusException(</span>
+          HttpStatus.CONFLICT, &quot;Можно назначать только оформленные заказы&quot;);
+<span class="fc bfc" id="L119" title="All 2 branches covered.">    if (orders.existsByMasterIdAndStatus(masterId, OrderStatus.IN_WORK))</span>
+<span class="fc" id="L120">      throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Мастер занят&quot;);</span>
+<span class="fc" id="L121">    o.setMaster(m);</span>
+<span class="fc" id="L122">    o.setStatus(OrderStatus.IN_WORK);</span>
+<span class="fc" id="L123">    log.info(&quot;Order assigned id={} masterId={}&quot;, orderId, masterId);</span>
+<span class="fc" id="L124">    return o;</span>
+  }
+
+  private Order locked(Long id) {
+<span class="fc" id="L128">    return orders</span>
+<span class="fc" id="L129">        .lock(id)</span>
+<span class="fc" id="L130">        .orElseThrow(() -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND, &quot;Заказ не найден&quot;));</span>
+  }
+
+  public Order getMasterOrder(String email) {
+<span class="fc" id="L134">    return orders</span>
+<span class="fc" id="L135">        .findByMasterIdAndStatus(data.user(email).getId(), OrderStatus.IN_WORK)</span>
+<span class="fc" id="L136">        .orElse(null);</span>
+  }
+
+  public Order completeOrder(Long id, String email) {
+<span class="fc" id="L140">    Order o = locked(id);</span>
+<span class="fc bfc" id="L141" title="All 4 branches covered.">    if (o.getMaster() == null || !o.getMaster().getId().equals(data.user(email).getId()))</span>
+<span class="fc" id="L142">      throw new ResponseStatusException(HttpStatus.FORBIDDEN, &quot;Заказ назначен другому мастеру&quot;);</span>
+<span class="fc bfc" id="L143" title="All 2 branches covered.">    if (o.getStatus() != OrderStatus.IN_WORK)</span>
+<span class="fc" id="L144">      throw new ResponseStatusException(HttpStatus.CONFLICT, &quot;Заказ уже завершён&quot;);</span>
+<span class="fc" id="L145">    o.setStatus(OrderStatus.COMPLETED);</span>
+<span class="fc" id="L146">    log.info(&quot;Order completed id={}&quot;, id);</span>
+<span class="fc" id="L147">    return o;</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

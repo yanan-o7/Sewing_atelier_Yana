@@ -1,0 +1,54 @@
+{
+  "h2": {
+    "INSTRUCTION": {
+      "covered": 1718,
+      "missed": 71
+    },
+    "BRANCH": {
+      "covered": 76,
+      "missed": 12
+    },
+    "LINE": {
+      "covered": 389,
+      "missed": 26
+    },
+    "COMPLEXITY": {
+      "covered": 188,
+      "missed": 24
+    },
+    "METHOD": {
+      "covered": 156,
+      "missed": 12
+    },
+    "CLASS": {
+      "covered": 25,
+      "missed": 1
+    }
+  },
+  "postgresql": {
+    "INSTRUCTION": {
+      "covered": 1696,
+      "missed": 93
+    },
+    "BRANCH": {
+      "covered": 74,
+      "missed": 14
+    },
+    "LINE": {
+      "covered": 386,
+      "missed": 29
+    },
+    "COMPLEXITY": {
+      "covered": 187,
+      "missed": 25
+    },
+    "METHOD": {
+      "covered": 155,
+      "missed": 13
+    },
+    "CLASS": {
+      "covered": 25,
+      "missed": 1
+    }
+  }
+}

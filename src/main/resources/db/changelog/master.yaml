@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-schema
+      author: atelier
+      changes:
+        - sqlFile:
+            path: schema.sql
+            relativeToChangelogFile: true
+  - changeSet:
+      id: 002-catalog
+      author: atelier
+      changes:
+        - sqlFile:
+            path: seed.sql
+            relativeToChangelogFile: true

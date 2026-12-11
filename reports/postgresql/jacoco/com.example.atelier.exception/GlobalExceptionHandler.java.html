@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="ru"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GlobalExceptionHandler.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">atelier</a> &gt; <a href="index.source.html" class="el_package">com.example.atelier.exception</a> &gt; <span class="el_source">GlobalExceptionHandler.java</span></div><h1>GlobalExceptionHandler.java</h1><pre class="source lang-java linenums">package com.example.atelier.exception;
+
+import java.util.Map;
+import org.slf4j.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+@RestControllerAdvice
+<span class="fc" id="L13">public class GlobalExceptionHandler {</span>
+<span class="fc" id="L14">  private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);</span>
+
+  @ExceptionHandler(ResponseStatusException.class)
+  public ResponseEntity&lt;?&gt; status(ResponseStatusException e) {
+<span class="fc" id="L18">    return ResponseEntity.status(e.getStatusCode())</span>
+<span class="pc bpc" id="L19" title="1 of 2 branches missed.">        .body(Map.of(&quot;error&quot;, e.getReason() == null ? &quot;Ошибка запроса&quot; : e.getReason()));</span>
+  }
+
+  @ExceptionHandler({
+    IllegalArgumentException.class,
+    MethodArgumentNotValidException.class,
+    org.springframework.http.converter.HttpMessageNotReadableException.class,
+    org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+    org.springframework.web.bind.MissingServletRequestParameterException.class
+  })
+  public ResponseEntity&lt;?&gt; bad(Exception e) {
+<span class="fc" id="L30">    return ResponseEntity.badRequest()</span>
+<span class="fc" id="L31">        .body(</span>
+<span class="fc" id="L32">            Map.of(</span>
+                &quot;error&quot;,
+<span class="fc bfc" id="L34" title="All 2 branches covered.">                e instanceof IllegalArgumentException</span>
+<span class="fc" id="L35">                    ? e.getMessage()</span>
+<span class="fc" id="L36">                    : &quot;Проверьте обязательные поля, почту и пароль (10–72 символа)&quot;));</span>
+  }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity&lt;?&gt; conflict(Exception e) {
+<span class="nc" id="L41">    return ResponseEntity.status(409)</span>
+<span class="nc" id="L42">        .body(Map.of(&quot;error&quot;, &quot;Конфликт данных. Обновите страницу и повторите действие&quot;));</span>
+  }
+
+  @ExceptionHandler(NoResourceFoundException.class)
+  public ResponseEntity&lt;?&gt; missing(Exception e) {
+<span class="fc" id="L47">    return ResponseEntity.status(404).body(Map.of(&quot;error&quot;, &quot;Страница не найдена&quot;));</span>
+  }
+
+  @ExceptionHandler(Exception.class)
+  public ResponseEntity&lt;?&gt; unexpected(Exception e) {
+<span class="nc" id="L52">    log.error(&quot;Unexpected application error&quot;, e);</span>
+<span class="nc" id="L53">    return ResponseEntity.internalServerError()</span>
+<span class="nc" id="L54">        .body(Map.of(&quot;error&quot;, &quot;Внутренняя ошибка. Попробуйте позже&quot;));</span>
+  }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
